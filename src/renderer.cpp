@@ -30,6 +30,7 @@ using Microsoft::WRL::ComPtr;
 constexpr float kBaseWidth = 420.0F;
 constexpr float kBaseHeight = 300.0F;
 constexpr int kReadoutSize = 40;
+constexpr int kNumericReadoutSize = kReadoutSize - 2;
 constexpr int kReadoutSuffixSize = 12;
 constexpr float kNetworkSuffixGap = 5.0F;
 constexpr UINT kHistorySlots = 12;
@@ -73,8 +74,8 @@ std::wstring Number(double value, int decimals = 0) {
     return result;
 }
 
-std::wstring GigaBytes(std::uint64_t bytes) {
-    return Number(static_cast<double>(bytes) / (1024.0 * 1024.0 * 1024.0), 1);
+std::wstring GigaBytes(std::uint64_t bytes, int decimals = 1) {
+    return Number(static_cast<double>(bytes) / (1024.0 * 1024.0 * 1024.0), decimals);
 }
 
 std::wstring HResultText(const wchar_t* operation, HRESULT result) {
@@ -376,6 +377,58 @@ struct Renderer::State {
             DWRITE_MEASURING_MODE_NATURAL);
     }
 
+    static void CompactDecimalPoint(IDWriteTextLayout* layout,
+        const std::wstring& value, int size) {
+        if (!layout) return;
+        for (std::size_t position = value.find(L'.'); position != std::wstring::npos;
+            position = value.find(L'.', position + 1)) {
+            const DWRITE_TEXT_RANGE range{static_cast<UINT32>(position), 1};
+            (void)layout->SetFontSize(std::max(8.0F, static_cast<float>(size) * 0.82F), range);
+            (void)layout->SetFontWeight(DWRITE_FONT_WEIGHT_NORMAL, range);
+        }
+    }
+
+    void ReadoutText(const std::wstring& value, D2D1_RECT_F rect, int size,
+        Rgba color, bool bold = true, bool outlined = true) {
+        if (value.empty()) return;
+        IDWriteTextFormat* format = Format(size, false, bold);
+        if (!format) return;
+        format->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_LEADING);
+        format->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
+
+        ComPtr<IDWriteTextLayout> layout;
+        const float width = std::max(1.0F, rect.right - rect.left);
+        const float height = std::max(1.0F, rect.bottom - rect.top);
+        if (FAILED(writeFactory->CreateTextLayout(value.c_str(),
+            static_cast<UINT32>(value.size()), format, width, height, layout.GetAddressOf()))) {
+            Text(value, rect, size, color, false, bold,
+                DWRITE_TEXT_ALIGNMENT_LEADING, outlined);
+            return;
+        }
+        CompactDecimalPoint(layout.Get(), value, size);
+
+        ID2D1SolidColorBrush* brush = Brush(color);
+        if (!brush) return;
+        if (outlined) {
+            constexpr float edge = 1.6F;
+            ID2D1SolidColorBrush* outlineBrush = Brush(
+                lightTheme ? Color(255, 255, 255, 0.98F) : Color(12, 17, 27, 0.98F));
+            if (!outlineBrush) return;
+            for (const D2D1_POINT_2F offset : {
+                D2D1::Point2F(-edge, 0.0F), D2D1::Point2F(edge, 0.0F),
+                D2D1::Point2F(0.0F, -edge), D2D1::Point2F(0.0F, edge),
+                D2D1::Point2F(-edge * 0.707F, -edge * 0.707F),
+                D2D1::Point2F(edge * 0.707F, -edge * 0.707F),
+                D2D1::Point2F(-edge * 0.707F, edge * 0.707F),
+                D2D1::Point2F(edge * 0.707F, edge * 0.707F)}) {
+                target->DrawTextLayout(D2D1::Point2F(rect.left + offset.x, rect.top + offset.y),
+                    layout.Get(), outlineBrush, D2D1_DRAW_TEXT_OPTIONS_CLIP);
+            }
+        }
+        target->DrawTextLayout(D2D1::Point2F(rect.left, rect.top), layout.Get(), brush,
+            D2D1_DRAW_TEXT_OPTIONS_CLIP);
+    }
+
     static bool HistoryRange(const MetricHistory& history, std::size_t count,
         std::size_t metric, std::size_t& first, double& minimum, double& maximum) {
         count = std::min<std::size_t>(count, kHistorySlots);
@@ -631,15 +684,18 @@ struct Renderer::State {
         }
     }
 
-    float MeasureReadoutWidth(const std::wstring& value, int size) {
+    float MeasureReadoutWidth(const std::wstring& value, int size, bool mono = true,
+        bool compactDecimal = false) {
         if (value.empty()) return 0.0F;
-        IDWriteTextFormat* format = Format(size, true, true);
+        IDWriteTextFormat* format = Format(size, mono, true);
         ComPtr<IDWriteTextLayout> layout;
         DWRITE_TEXT_METRICS metrics{};
         if (format && SUCCEEDED(writeFactory->CreateTextLayout(value.c_str(),
-            static_cast<UINT32>(value.size()), format, 4096.0F, 96.0F, layout.GetAddressOf())) &&
-            SUCCEEDED(layout->GetMetrics(&metrics))) {
-            return metrics.widthIncludingTrailingWhitespace;
+            static_cast<UINT32>(value.size()), format, 4096.0F, 96.0F, layout.GetAddressOf()))) {
+            if (compactDecimal) CompactDecimalPoint(layout.Get(), value, size);
+            if (SUCCEEDED(layout->GetMetrics(&metrics))) {
+                return metrics.widthIncludingTrailingWhitespace;
+            }
         }
         return static_cast<float>(value.size()) * static_cast<float>(size) * 0.6F;
     }
@@ -654,18 +710,61 @@ struct Renderer::State {
         if (display.value == net.display.value && display.suffix == net.display.suffix) return net;
 
         net.display = display;
-        net.numberSize = kReadoutSize;
-        net.numberWidth = MeasureReadoutWidth(net.display.value, net.numberSize);
+        net.numberSize = kNumericReadoutSize;
+        net.numberWidth = MeasureReadoutWidth(net.display.value, net.numberSize, false, true);
         if (!net.display.suffix.empty()) {
             const float available = width - kNetworkSuffixGap -
                 MeasureReadoutWidth(net.display.suffix, kReadoutSuffixSize);
             if (net.numberWidth > available) {
                 net.numberSize = std::max(12, static_cast<int>(std::floor(
-                    static_cast<float>(kReadoutSize) * available / net.numberWidth)));
-                net.numberWidth = MeasureReadoutWidth(net.display.value, net.numberSize);
+                    static_cast<float>(kNumericReadoutSize) * available / net.numberWidth)));
+                net.numberWidth = MeasureReadoutWidth(net.display.value, net.numberSize, false, true);
             }
         }
         return net;
+    }
+
+    void DrawRamReadout(std::uint64_t usedBytes, std::uint64_t totalBytes,
+        float left, float right, float top) {
+        const std::wstring used = GigaBytes(usedBytes, 1);
+        const std::wstring total = L"/" + GigaBytes(totalBytes, 1);
+        constexpr float pairGap = 1.0F;
+        constexpr float unitGap = 6.0F;
+        constexpr float safetyMargin = 8.0F;
+        const float available = std::max(0.0F, right - left - safetyMargin);
+        int usedSize = kNumericReadoutSize;
+        int totalSize = 23;
+        int unitSize = kReadoutSuffixSize;
+        float usedWidth = MeasureReadoutWidth(used, usedSize, false, true);
+        float totalWidth = MeasureReadoutWidth(total, totalSize, false, true);
+        float unitWidth = MeasureReadoutWidth(L"GB", unitSize);
+        while (usedWidth + totalWidth + unitWidth + pairGap + unitGap > available) {
+            if (totalSize > 16) {
+                --totalSize;
+            } else if (usedSize > 24) {
+                --usedSize;
+            } else if (unitSize > 10) {
+                --unitSize;
+            } else {
+                break;
+            }
+            usedWidth = MeasureReadoutWidth(used, usedSize, false, true);
+            totalWidth = MeasureReadoutWidth(total, totalSize, false, true);
+            unitWidth = MeasureReadoutWidth(L"GB", unitSize);
+        }
+
+        const Rgba primary = lightTheme ? Color(34, 46, 66) : Color(242, 245, 251);
+        const Rgba secondary = lightTheme ? Color(80, 94, 115) : Color(192, 204, 221);
+        const Rgba unit = lightTheme ? Color(48, 63, 85) : Color(224, 232, 244);
+        float x = left;
+        ReadoutText(used, D2D1::RectF(x, top + 24.0F, x + usedWidth + 3.0F, top + 69.0F),
+            usedSize, primary);
+        x += usedWidth + pairGap;
+        ReadoutText(total, D2D1::RectF(x, top + 28.0F, x + totalWidth + 3.0F, top + 73.0F),
+            totalSize, secondary);
+        x += totalWidth + unitGap;
+        Text(L"GB", D2D1::RectF(x, top + 44.0F, right, top + 66.0F),
+            unitSize, unit, true, true, DWRITE_TEXT_ALIGNMENT_LEADING, true);
     }
 
     void DrawTile(const Settings& settings, const MetricsSnapshot& metrics,
@@ -696,8 +795,13 @@ struct Renderer::State {
             suffix = metrics.cpuPercent < 0.0 ? L"" : L"%";
             break;
         case 1:
-            value = metrics.memoryTotalBytes == 0 ? L"--" : GigaBytes(metrics.memoryUsedBytes);
-            suffix = metrics.memoryTotalBytes == 0 ? L"" : L" GB";
+            if (metrics.memoryTotalBytes == 0) {
+                value = L"--";
+            } else {
+                value = GigaBytes(metrics.memoryUsedBytes, 1) + L"/" +
+                    GigaBytes(metrics.memoryTotalBytes, 1);
+                suffix = L" GB";
+            }
             break;
         case 2:
             value = metrics.gpuPercent < 0.0 ? L"--" : Number(metrics.gpuPercent);
@@ -708,16 +812,27 @@ struct Renderer::State {
             break;
         }
 
-        const int valueSize = net ? net->numberSize : kReadoutSize;
-        const float numberWidth = net ? net->numberWidth : static_cast<float>(value.size()) * 24.0F;
-        const auto& readout = net ? net->display.value : value;
-        const auto& readoutSuffix = net ? net->display.suffix : suffix;
-        Text(readout, D2D1::RectF(left, rect.top + 24.0F, valueRight, rect.top + 69.0F),
-            valueSize, lightTheme ? Color(34, 46, 66) : Color(242, 245, 251), true, true, DWRITE_TEXT_ALIGNMENT_LEADING, true);
-        if (!readoutSuffix.empty()) {
-            const float suffixLeft = left + numberWidth + (net ? kNetworkSuffixGap : 2.0F);
-            Text(readoutSuffix, D2D1::RectF(suffixLeft, rect.top + 44.0F, valueRight, rect.top + 66.0F),
-                kReadoutSuffixSize, lightTheme ? Color(48, 63, 85) : Color(224, 232, 244), true, true, DWRITE_TEXT_ALIGNMENT_LEADING, true);
+        if (index == 1 && metrics.memoryTotalBytes != 0) {
+            DrawRamReadout(metrics.memoryUsedBytes, metrics.memoryTotalBytes,
+                left, valueRight, rect.top);
+        } else {
+            const int valueSize = net ? net->numberSize : kReadoutSize;
+            const float numberWidth = net ? net->numberWidth : static_cast<float>(value.size()) * 24.0F;
+            const auto& readout = net ? net->display.value : value;
+            const auto& readoutSuffix = net ? net->display.suffix : suffix;
+            if (net) {
+                ReadoutText(readout, D2D1::RectF(left, rect.top + 24.0F, valueRight, rect.top + 69.0F),
+                    valueSize, lightTheme ? Color(34, 46, 66) : Color(242, 245, 251));
+            } else {
+                Text(readout, D2D1::RectF(left, rect.top + 24.0F, valueRight, rect.top + 69.0F),
+                    valueSize, lightTheme ? Color(34, 46, 66) : Color(242, 245, 251), true, true,
+                    DWRITE_TEXT_ALIGNMENT_LEADING, true);
+            }
+            if (!readoutSuffix.empty()) {
+                const float suffixLeft = left + numberWidth + (net ? kNetworkSuffixGap : 2.0F);
+                Text(readoutSuffix, D2D1::RectF(suffixLeft, rect.top + 44.0F, valueRight, rect.top + 66.0F),
+                    kReadoutSuffixSize, lightTheme ? Color(48, 63, 85) : Color(224, 232, 244), true, true, DWRITE_TEXT_ALIGNMENT_LEADING, true);
+            }
         }
 
         DrawHistory(history, historyCount, index, rect.left + 15.0F,

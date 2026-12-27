@@ -59,6 +59,11 @@ foreach ($name in @('widget-memory-busy.png','widget-memory-complete.png','widge
     }
 }
 Write-Host "PASS memory action busy/completion PNG exports: $diagnosticDirectory"
+$ramPreview = Join-Path $diagnosticDirectory 'widget-ram-current-sample.png'
+if (-not (Test-Path -LiteralPath $ramPreview) -or (Get-Item -LiteralPath $ramPreview).Length -lt 100) {
+    throw 'Missing real-sample used/total RAM readout preview.'
+}
+Write-Host 'PASS real-sample RAM readout preview'
 foreach ($case in @('idle','bytes','kilobytes','megabytes','wide','missing','ring-300kb-100mbps','ring-full-link')) {
     $path = Join-Path $diagnosticDirectory "widget-net-$case.png"
     if (-not (Test-Path -LiteralPath $path) -or (Get-Item -LiteralPath $path).Length -lt 100) {

@@ -1804,6 +1804,7 @@ bool WindowShell::VerifyMemoryOptimizationUi() {
         ordinaryAreaPassesThrough && started && cancelledCleanly && completedCleanly && !IsWindowVisible(state.window) &&
         layout::HitsMemoryAction(350, 24, 420, 300) &&
         layout::HitsMemoryAction(420, 30, 500, 360) &&
+        !layout::HitsMemoryAction(350, 35, 420, 300) &&
         !layout::HitsMemoryAction(398, 24, 420, 300);
 }
 

@@ -8,7 +8,7 @@ constexpr int Height = 300;
 constexpr int MemoryActionLeft = 300;
 constexpr int MemoryActionTop = 12;
 constexpr int MemoryActionRight = 398;
-constexpr int MemoryActionBottom = 38;
+constexpr int MemoryActionBottom = 34;
 
 constexpr bool HitsMemoryAction(int x, int y, int width, int height) noexcept {
     return width > 0 && height > 0 &&

@@ -230,6 +230,12 @@ int ExportCurrentMetrics(const std::wstring& path, bool diagnostics) {
             return kExportError;
         }
 
+        // Render the actual last sample so the RAM preview reflects this machine.
+        if (!renderer.ExportPng((destination / L"widget-ram-current-sample.png").wstring(), settings,
+            latest, history, history.front().size(), false, L"")) {
+            return kExportError;
+        }
+
         // Exercise the same readout as the live widget at deterministic rates.
         // Use a copy so neither the measured CSV nor the captured history changes.
         const std::array<std::pair<const wchar_t*, double>, 6> networkExamples{{
