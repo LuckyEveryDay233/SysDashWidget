@@ -1,3 +1,10 @@
+/*
+ * Adapted from PCL-CE v2.14.6 PCL.Core memory optimization code.
+ * Copyright 2025 PCL Community.
+ * SysDashWidget changes: C++ implementation, IPC/UAC helper, validation, and error handling.
+ * Licensed under the Apache License, Version 2.0; see LICENSE-APACHE.
+ */
+
 #include "memory_optimizer.hpp"
 
 #include <windows.h>

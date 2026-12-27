@@ -2,7 +2,7 @@
 
 SysDash 是一款 Windows x64 原生桌面组件，用透明、轻量的方式显示 CPU、物理内存、GPU 和网络下载速率。它使用 Win32、Direct2D、DirectWrite 和 WIC，不依赖 Rainmeter、WebView、.NET 或后台服务。
 
-当前便携版本为 v0.2.14。
+当前便携版本为 v0.2.15（许可说明更新）。
 
 ## 功能
 
@@ -18,7 +18,7 @@ SysDash 是一款 Windows x64 原生桌面组件，用透明、轻量的方式�
 
 从 GitHub Releases 下载便携包，解压后运行 `SysDashWidget.exe`。程序不需要安装。设置可从系统托盘图标打开；启用开机自启动后，组件会在当前 Windows 用户登录时显示。
 
-便携包包含 `SysDashWidget.exe`、`README.md`、`LICENSE` 和 `THIRD_PARTY_NOTICES.md`。源码仓库不提交编译输出或发布包。
+便携包包含 `SysDashWidget.exe`、`README.md`、`LICENSE`、`LICENSE-APACHE` 和 `THIRD_PARTY_NOTICES.md`。源码仓库不提交编译输出或发布包。
 
 ## 从源码构建
 
@@ -48,4 +48,4 @@ SysDash 是一款 Windows x64 原生桌面组件，用透明、轻量的方式�
 
 ## 来源与许可证
 
-本项目自有代码和资源依照 MIT 许可证提供。项目开发参考了 Rainmeter SysDash 的部分视觉布局；参考素材不包含在仓库或发行包中，也不会随本项目再分发。内存管理流程的参考来源和许可边界见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
+除 `src/memory_optimizer.cpp` 和 `src/memory_optimizer.hpp` 外，项目自有代码与资源依照 MIT 许可证提供。内存优化模块基于 PCL-CE v2.14.6 的 Apache-2.0 代码改编，适用条款见 `LICENSE-APACHE`。项目也参考了 Rainmeter SysDash 的部分视觉布局；参考素材不包含在仓库或发行包中，也不会随本项目再分发。第三方来源及文件范围见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。

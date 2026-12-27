@@ -1,3 +1,10 @@
+/*
+ * Adapted from PCL-CE v2.14.6 PCL.Core memory optimization code.
+ * Copyright 2025 PCL Community.
+ * SysDashWidget changes: C++ interface, IPC result types, and application integration.
+ * Licensed under the Apache License, Version 2.0; see LICENSE-APACHE.
+ */
+
 #pragma once
 
 #include <array>
