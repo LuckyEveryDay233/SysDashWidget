@@ -1,0 +1,26 @@
+/build/
+/out/
+/.vs/
+/x64/
+/Debug/
+/Release/
+/SysDashWidget.exe
+
+# Visual Studio user state and compiler outputs
+*.user
+*.suo
+*.VC.db
+*.VC.opendb
+*.pdb
+*.ilk
+*.obj
+*.pch
+*.idb
+*.ipch
+*.log
+*.tmp
+
+# Local development notes, generated design previews, and reference material
+/.superpowers/
+/HANDOFF.md
+/Skins.zip

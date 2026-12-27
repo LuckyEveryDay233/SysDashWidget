@@ -1,0 +1,6 @@
+#ifndef SYSDASH_RESOURCE_H
+#define SYSDASH_RESOURCE_H
+
+#define IDI_SYSDASH_WIDGET 101
+
+#endif

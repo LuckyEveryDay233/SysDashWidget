@@ -1,0 +1,3 @@
+#include "src/resource.h"
+
+IDI_SYSDASH_WIDGET ICON "assets/SysDashWidget.ico"
